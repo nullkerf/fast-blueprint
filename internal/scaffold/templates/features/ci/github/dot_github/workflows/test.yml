@@ -1,0 +1,67 @@
+[[ if .CI.Test -]]
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "[[ .PythonVersion ]]"
+
+      - name: Install dependencies
+        run: uv sync
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Format check
+        run: uv run ruff format --check .
+
+      - name: Type check
+        run: uv run mypy server
+
+      - name: Tests
+        run: uv run pytest --cov=server --cov-report=xml --cov-report=term tests
+[[- if .Frontend.Enabled ]]
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+[[- if eq .Frontend.PackageManager "bun" ]]
+
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install
+      - run: bun run build
+[[- else if eq .Frontend.PackageManager "pnpm" ]]
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pnpm install
+      - run: pnpm run build
+[[- else ]]
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run build
+[[- end ]]
+[[- end ]]
+[[- end ]]

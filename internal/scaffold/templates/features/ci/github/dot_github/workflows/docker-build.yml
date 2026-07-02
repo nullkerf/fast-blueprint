@@ -1,0 +1,63 @@
+[[ if .CI.DockerBuildPush -]]
+name: Docker Build & Push
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to registry
+[[- if eq .CI.Registry "ghcr" ]]
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+[[- else if eq .CI.Registry "dockerhub" ]]
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+[[- else ]]
+        uses: docker/login-action@v3
+        with:
+          registry: [[ .RegistryHost ]]
+          username: ${{ secrets.REGISTRY_USERNAME }}
+          password: ${{ secrets.REGISTRY_TOKEN }}
+[[- end ]]
+
+      - name: Resolve image tag
+        id: meta
+        run: echo "tag=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push API image
+        run: |
+          # Registry repo names must be lowercase; GitHub owners may not be.
+          IMAGE="$(echo "[[ .RegistryHost ]]/${{ github.repository_owner }}/[[ .ProjectSlug ]]" | tr '[:upper:]' '[:lower:]')"
+          docker build -t "$IMAGE:${{ steps.meta.outputs.tag }}" -t "$IMAGE:latest" .
+          docker push "$IMAGE:${{ steps.meta.outputs.tag }}"
+          docker push "$IMAGE:latest"
+[[- if .Frontend.Enabled ]]
+
+      - name: Build and push client image
+[[- if .Frontend.PrivateRegistryAuth ]]
+        env:
+          # Token with read access to your private npm registry.
+          REGISTRY_TOKEN: ${{ secrets.NPM_REGISTRY_TOKEN }}
+[[- end ]]
+        run: |
+          IMAGE="$(echo "[[ .RegistryHost ]]/${{ github.repository_owner }}/[[ .ProjectSlug ]]-client" | tr '[:upper:]' '[:lower:]')"
+          docker build -f client/Dockerfile.prod [[ if .Frontend.PrivateRegistryAuth ]]--secret id=registry_token,env=REGISTRY_TOKEN [[ end ]]-t "$IMAGE:${{ steps.meta.outputs.tag }}" -t "$IMAGE:latest" client
+          docker push "$IMAGE:${{ steps.meta.outputs.tag }}"
+          docker push "$IMAGE:latest"
+[[- end ]]
+[[- end ]]
