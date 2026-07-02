@@ -34,3 +34,7 @@ go.work.sum
 
 # MacOS
 .DS_Store
+bin/
+
+# Stray Python lint cache (templates are lint-gated after rendering, not here)
+.ruff_cache/
