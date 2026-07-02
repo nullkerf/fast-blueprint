@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: Build & test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: true
+
+      - name: Format check
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "These files are not gofmt-clean:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Build
+        run: go build ./...
+
+      # Fast tests + golden matrix. python3 (py_compile) and ruff (lint gate)
+      # are present on the runner, so the generated-project lint gate runs here.
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Install ruff
+        run: uv tool install ruff
+
+      # FBP_SMOKE runs the full §12 integration matrix: each recipe is
+      # generated, its deps installed, then ruff + mypy + pytest run inside the
+      # generated project. Proves generated code imports, type-checks and passes
+      # its own tests for every feature combination.
+      - name: Test (with generated-project smoke matrix)
+        env:
+          FBP_SMOKE: "1"
+        run: go test ./...
