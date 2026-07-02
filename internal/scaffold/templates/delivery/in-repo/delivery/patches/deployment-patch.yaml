@@ -1,0 +1,17 @@
+# Image-tag patch — the ONLY file the deploy workflow rewrites.
+# .github/workflows/deploy.yml bumps VERSION, pushes the image, and commits
+# the new tag here; ArgoCD then rolls it out.
+[[- if eq .Delivery.Registry "custom" ]]
+# TODO: replace OWNER with your registry namespace/organization (CI does it on first run otherwise).
+[[- end ]]
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: [[ .ProjectSlug ]]
+spec:
+  revisionHistoryLimit: 0
+  template:
+    spec:
+      containers:
+        - name: [[ .ProjectSlug ]]
+          image: [[ .DeliveryRegistryHost ]]/OWNER/[[ .ProjectSlug ]]:0.1.0

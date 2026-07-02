@@ -1,0 +1,20 @@
+[[ if .Delivery.Ingress -]]
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: [[ .ProjectSlug ]]-ingress
+  namespace: [[ .ProjectSlug ]]
+spec:
+  rules:
+    # TODO: replace with the real integration hostname.
+    - host: [[ .ProjectSlug ]].intg.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: [[ .ProjectSlug ]]
+                port:
+                  number: 80
+[[- end ]]

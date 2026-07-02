@@ -1,0 +1,171 @@
+name: [[ .ProjectSlug ]]
+
+services:
+  api:
+    container_name: [[ .ProjectSlug ]]-api
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file: .env
+[[- if or .Postgres .Cache.Redis ]]
+    environment:
+[[- if .Postgres ]]
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+[[- end ]]
+[[- if .Cache.Redis ]]
+      REDIS_URL: redis://:${REDIS_PASSWORD}@cache:6379/0
+[[- end ]]
+[[- end ]]
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./server:/code/server
+[[- if .SQLite ]]
+      - ./data:/code/data
+[[- end ]]
+[[- if or .Postgres .Cache.Redis ]]
+    depends_on:
+[[- if .Postgres ]]
+      db:
+        condition: service_healthy
+[[- end ]]
+[[- if .Cache.Redis ]]
+      cache:
+        condition: service_healthy
+[[- end ]]
+[[- end ]]
+    restart: unless-stopped
+[[- if .Database.Alembic ]]
+
+  # Apply migrations: `just migrate`
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file: .env
+[[- if .Postgres ]]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    depends_on:
+      db:
+        condition: service_healthy
+[[- end ]]
+    volumes:
+      # server/ is mounted so `just revision` autogenerates against the
+      # current models, not the ones baked into the image at build time.
+      - ./server:/code/server
+      - ./migrations:/code/migrations
+      - ./alembic.ini:/code/alembic.ini
+[[- if .SQLite ]]
+      - ./data:/code/data
+[[- end ]]
+    command: ["alembic", "upgrade", "head"]
+    profiles: ["migration"]
+    restart: "no"
+[[- end ]]
+[[- if .Frontend.Enabled ]]
+
+  client:
+    container_name: [[ .ProjectSlug ]]-client
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+[[- if .Frontend.PrivateRegistryAuth ]]
+      secrets:
+        - registry_token
+[[- end ]]
+    ports:
+[[- if eq .Frontend.Flavor "vite-react" ]]
+      - "5173:5173"
+[[- else ]]
+      - "3000:3000"
+[[- end ]]
+    volumes:
+      - ./client:/app
+      - /app/node_modules
+    depends_on:
+      - api
+    restart: unless-stopped
+[[- end ]]
+[[- if .Postgres ]]
+
+  db:
+    container_name: [[ .ProjectSlug ]]-db
+    image: postgres:17
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+[[- end ]]
+[[- if .AdminUIs.PgAdmin ]]
+
+  pgadmin:
+    container_name: [[ .ProjectSlug ]]-pgadmin
+    image: dpage/pgadmin4
+    ports:
+      - "5050:80"
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD}
+    depends_on:
+      - db
+    restart: unless-stopped
+[[- end ]]
+[[- if .Cache.Redis ]]
+
+  cache:
+    container_name: [[ .ProjectSlug ]]-cache
+    image: redis:7
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a $$REDIS_PASSWORD ping | grep PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    restart: unless-stopped
+[[- end ]]
+[[- if .AdminUIs.RedisAdmin ]]
+
+  redis-admin:
+    container_name: [[ .ProjectSlug ]]-redis-admin
+    image: rediscommander/redis-commander:latest
+    ports:
+      - "8081:8081"
+    environment:
+      REDIS_HOSTS: "local:cache:6379:0:${REDIS_PASSWORD}"
+    depends_on:
+      - cache
+    restart: unless-stopped
+[[- end ]]
+[[- if or .Postgres .Cache.Redis ]]
+
+volumes:
+[[- if .Postgres ]]
+  postgres-data:
+[[- end ]]
+[[- if .Cache.Redis ]]
+  redis-data:
+[[- end ]]
+[[- end ]]
+[[- if .Frontend.PrivateRegistryAuth ]]
+
+secrets:
+  registry_token:
+    environment: REGISTRY_TOKEN
+[[- end ]]

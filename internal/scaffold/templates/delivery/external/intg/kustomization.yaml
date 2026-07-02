@@ -1,0 +1,22 @@
+# Local relative paths keep `kubectl kustomize intg/` working before this repo
+# is ever pushed. To pin the environment to a branch instead, switch to remote
+# refs (these only resolve once the repo is on a git host):
+#   resources:
+#     - git@github.com:OWNER/[[ .ProjectSlug ]]-delivery.git//base?ref=main
+#     - git@github.com:OWNER/[[ .ProjectSlug ]]-delivery.git//secrets/intg?ref=main
+resources:
+  - ../base
+  - ../secrets/intg
+
+patches:
+  - path: patches/deployment-patch.yaml
+    target:
+      kind: Deployment
+      name: [[ .ProjectSlug ]]
+[[- if .Delivery.Ingress ]]
+
+  - path: patches/ingress-patch.yaml
+    target:
+      kind: Ingress
+      name: [[ .ProjectSlug ]]-ingress
+[[- end ]]

@@ -1,0 +1,12 @@
+[[ if .Frontend.PrivateRegistryAuth -]]
+# Private npm registry auth (understood by npm, pnpm, and bun).
+#
+# 1. Point your scope at the private registry (example: GitHub Packages):
+#@your-scope:registry=https://npm.pkg.github.com
+#
+# 2. Authenticate with a token read from the NPM_TOKEN environment variable —
+#    the Dockerfiles inject it from the `registry_token` BuildKit secret:
+#//npm.pkg.github.com/:_authToken=${NPM_TOKEN}
+#
+# Uncomment both lines above and replace the scope/registry with your own.
+[[- end ]]

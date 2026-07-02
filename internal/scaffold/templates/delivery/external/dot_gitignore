@@ -1,0 +1,18 @@
+# SSH deploy keys — never commit these. Generate per-repo and add as git-host deploy keys.
+argocd-*
+!argocd-project-*.yaml
+!argocd-application-*.yaml
+*.pem
+*.key
+id_ed25519*
+id_rsa*
+
+# Local kubeconfig artifacts
+kubeconfig
+*.kubeconfig
+
+# OS / editor cruft
+.DS_Store
+*.swp
+.idea/
+.vscode/

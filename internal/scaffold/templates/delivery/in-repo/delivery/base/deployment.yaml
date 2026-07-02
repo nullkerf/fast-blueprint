@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: [[ .ProjectSlug ]]
+  namespace: [[ .ProjectSlug ]]
+  labels:
+    app: [[ .ProjectSlug ]]
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: [[ .ProjectSlug ]]
+  template:
+    metadata:
+      labels:
+        app: [[ .ProjectSlug ]]
+    spec:
+      # Pull credentials for [[ .DeliveryRegistryHost ]]. Create once per namespace:
+      #   kubectl create secret docker-registry registry-creds \
+      #     --docker-server=[[ .DeliveryRegistryHost ]] \
+      #     --docker-username=<user> --docker-password=<token> \
+      #     --namespace=[[ .ProjectSlug ]]
+      imagePullSecrets:
+        - name: registry-creds
+      containers:
+        - name: [[ .ProjectSlug ]]
+          # Placeholder — the real image tag is applied by ../patches/deployment-patch.yaml.
+          image: default
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - secretRef:
+                name: [[ .ProjectSlug ]]-secrets
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health/
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health/
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 20

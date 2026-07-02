@@ -1,0 +1,23 @@
+# Apply once per cluster: kubectl apply -f delivery/argocd-project.yaml -f delivery/argocd-application.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: [[ .ProjectSlug ]]
+  namespace: argocd
+spec:
+  project: [[ .ProjectSlug ]]
+  source:
+    # TODO: set to this repository's real clone URL (and register it in ArgoCD,
+    # e.g. with an SSH deploy key) before applying.
+    repoURL: git@github.com:OWNER/[[ .ProjectSlug ]].git
+    targetRevision: main
+    path: delivery
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: [[ .ProjectSlug ]]
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
