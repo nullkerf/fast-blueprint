@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: [[ .ProjectSlug ]]
+  namespace: [[ .ProjectSlug ]]
+  labels:
+    app: [[ .ProjectSlug ]]
+spec:
+  type: ClusterIP
+  selector:
+    app: [[ .ProjectSlug ]]
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8000
+      protocol: TCP

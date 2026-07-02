@@ -1,0 +1,15 @@
+# Image-tag patch for the production environment. Promote a release by copying
+# the vetted tag from intg/patches/deployment-patch.yaml into this file.
+# TODO: replace OWNER with your registry namespace/organization.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: [[ .ProjectSlug ]]
+spec:
+  replicas: 2
+  revisionHistoryLimit: 0
+  template:
+    spec:
+      containers:
+        - name: [[ .ProjectSlug ]]
+          image: [[ .DeliveryRegistryHost ]]/OWNER/[[ .ProjectSlug ]]:0.1.0

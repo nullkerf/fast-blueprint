@@ -1,0 +1,95 @@
+# GitOps deploy: bump the patch version in VERSION, build & push the container
+# image, then commit the new tag into delivery/patches/deployment-patch.yaml so
+# ArgoCD rolls it out. Pushes made with GITHUB_TOKEN never re-trigger workflows,
+# so this cannot loop.
+#
+# Required repository secrets:
+[[- if eq .Delivery.Registry "ghcr" ]]
+#   (none) — GHCR authenticates with the built-in GITHUB_TOKEN.
+[[- else if eq .Delivery.Registry "dockerhub" ]]
+#   DOCKERHUB_USERNAME / DOCKERHUB_TOKEN — Docker Hub credentials with push access.
+[[- else ]]
+#   REGISTRY_USERNAME / REGISTRY_TOKEN — credentials for [[ .DeliveryRegistryHost ]].
+[[- end ]]
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: deploy-${{ github.ref }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+[[- if eq .Delivery.Registry "ghcr" ]]
+      packages: write
+[[- end ]]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bump patch version
+        id: version
+        run: |
+          CURRENT="$(cat VERSION)"
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT"
+          PATCH=$((PATCH + 1))
+          NEW="${MAJOR}.${MINOR}.${PATCH}"
+          echo "$NEW" > VERSION
+          echo "version=$NEW" >> "$GITHUB_OUTPUT"
+          echo "Bumped version $CURRENT -> $NEW"
+
+      - name: Log in to registry
+        uses: docker/login-action@v3
+        with:
+[[- if eq .Delivery.Registry "ghcr" ]]
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+[[- else if eq .Delivery.Registry "dockerhub" ]]
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+[[- else ]]
+          registry: [[ .DeliveryRegistryHost ]]
+          username: ${{ secrets.REGISTRY_USERNAME }}
+          password: ${{ secrets.REGISTRY_TOKEN }}
+[[- end ]]
+
+      - name: Build and push image
+        id: image
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          # Registry repo names must be lowercase; GitHub owners may not be.
+[[- if eq .Delivery.Registry "ghcr" ]]
+          IMAGE="$(echo "[[ .DeliveryRegistryHost ]]/${{ github.repository_owner }}/[[ .ProjectSlug ]]" | tr '[:upper:]' '[:lower:]')"
+[[- else if eq .Delivery.Registry "dockerhub" ]]
+          IMAGE="$(echo "[[ .DeliveryRegistryHost ]]/${{ secrets.DOCKERHUB_USERNAME }}/[[ .ProjectSlug ]]" | tr '[:upper:]' '[:lower:]')"
+[[- else ]]
+          # TODO: replace OWNER with your registry namespace/organization.
+          IMAGE="$(echo "[[ .DeliveryRegistryHost ]]/OWNER/[[ .ProjectSlug ]]" | tr '[:upper:]' '[:lower:]')"
+[[- end ]]
+          docker build -t "$IMAGE:$VERSION" .
+          docker push "$IMAGE:$VERSION"
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+
+      - name: Point delivery at the new image
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          IMAGE: ${{ steps.image.outputs.image }}
+        run: |
+          # yq (mikefarah) is preinstalled on ubuntu-latest runners.
+          yq -i '(.spec.template.spec.containers[] | select(.name == "[[ .ProjectSlug ]]") | .image) = strenv(IMAGE) + ":" + strenv(VERSION)' delivery/patches/deployment-patch.yaml
+
+      - name: Commit and push manifest changes
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add VERSION delivery/patches/deployment-patch.yaml
+          git commit -m "chore(deploy): v${VERSION} [skip ci]"
+          git push

@@ -1,0 +1,15 @@
+# Local relative paths keep `kubectl kustomize delivery/` working before the
+# repo is ever pushed. Once it lives on a git host you can pin the resources
+# to a branch instead:
+#   resources:
+#     - git@github.com:OWNER/[[ .ProjectSlug ]].git//delivery/base?ref=main
+#     - git@github.com:OWNER/[[ .ProjectSlug ]].git//delivery/secrets?ref=main
+resources:
+  - base/
+  - secrets/
+
+patches:
+  - path: patches/deployment-patch.yaml
+    target:
+      kind: Deployment
+      name: [[ .ProjectSlug ]]

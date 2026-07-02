@@ -1,0 +1,7 @@
+resources:
+  - namespace.yaml
+  - deployment.yaml
+  - service.yaml
+[[- if .Delivery.Ingress ]]
+  - ingress.yaml
+[[- end ]]

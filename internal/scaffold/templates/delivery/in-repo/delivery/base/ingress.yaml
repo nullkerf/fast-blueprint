@@ -1,0 +1,30 @@
+[[ if .Delivery.Ingress -]]
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: [[ .ProjectSlug ]]-ingress
+  namespace: [[ .ProjectSlug ]]
+  annotations:
+    nginx.ingress.kubernetes.io/backend-protocol: "HTTP"
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+[[- if .Delivery.SSO ]]
+    # Forward-auth via oauth2-proxy (or any compatible provider).
+    # TODO: point both URLs at your oauth2-proxy deployment.
+    nginx.ingress.kubernetes.io/auth-url: "https://oauth.example.com/oauth2/auth"
+    nginx.ingress.kubernetes.io/auth-signin: "https://oauth.example.com/oauth2/start?rd=$scheme://$host$request_uri"
+[[- end ]]
+spec:
+  ingressClassName: nginx
+  rules:
+    # TODO: replace with the real hostname served by your ingress controller.
+    - host: [[ .ProjectSlug ]].example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: [[ .ProjectSlug ]]
+                port:
+                  number: 80
+[[- end ]]

@@ -1,0 +1,25 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: [[ .ProjectSlug ]]-prod
+  namespace: argocd
+spec:
+  project: [[ .ProjectSlug ]]-prod
+  source:
+    # TODO: set to this delivery repository's real clone URL (and register it
+    # in ArgoCD, e.g. with an SSH deploy key) before applying.
+    repoURL: git@github.com:OWNER/[[ .ProjectSlug ]]-delivery.git
+    targetRevision: main
+    path: prod
+  destination:
+    # Production typically targets a separate cluster — set server to its API
+    # endpoint, or change the namespace in one overlay if both environments
+    # must share a cluster.
+    server: https://kubernetes.default.svc
+    namespace: [[ .ProjectSlug ]]
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

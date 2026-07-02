@@ -1,0 +1,14 @@
+# Image-tag patch for the integration environment — the ONLY file the
+# application repository's CI rewrites on each deploy.
+# TODO: replace OWNER with your registry namespace/organization.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: [[ .ProjectSlug ]]
+spec:
+  revisionHistoryLimit: 0
+  template:
+    spec:
+      containers:
+        - name: [[ .ProjectSlug ]]
+          image: [[ .DeliveryRegistryHost ]]/OWNER/[[ .ProjectSlug ]]:0.1.0
