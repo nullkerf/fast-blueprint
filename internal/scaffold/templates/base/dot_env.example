@@ -1,0 +1,56 @@
+# [[ .ProjectTitle ]] — local environment.
+# Copy to .env (fast-blueprint already did this once, with generated secrets).
+FASTAPI_ENV=development
+ALLOWED_ORIGINS=["http://localhost:5173","http://localhost:3000"]
+ALLOWED_HOSTS=["*"]
+
+[[- if .Postgres ]]
+
+# Postgres (compose service credentials + app connection URL).
+POSTGRES_USER=dev
+POSTGRES_PASSWORD=changeme
+POSTGRES_DB=[[ .ProjectSlug ]]
+DATABASE_URL=postgresql+asyncpg://dev:changeme@localhost:5432/[[ .ProjectSlug ]]
+[[- end ]]
+[[- if .SQLite ]]
+
+DATABASE_URL=sqlite+aiosqlite:///./data/[[ .ProjectSlug ]].db
+[[- end ]]
+[[- if .Cache.Redis ]]
+
+REDIS_PASSWORD=changeme-redis
+REDIS_URL=redis://:changeme-redis@localhost:6379/0
+[[- end ]]
+[[- if .APIKey ]]
+
+# Shared secret for the X-API-Key header.
+API_KEY=changeme
+[[- end ]]
+[[- if .JWT ]]
+
+# JWT signing secret.
+AUTH_SECRET=changeme
+[[- end ]]
+[[- if .Auth.SignupGateWebhook ]]
+
+# Signup gate webhook (leave empty to disable).
+SIGNUP_GATE_URL=
+SIGNUP_GATE_API_KEY=
+[[- end ]]
+[[- if .Email.Enabled ]]
+
+# SMTP (fastapi-mail).
+MAIL_USERNAME=
+MAIL_PASSWORD=
+MAIL_FROM=noreply@example.com
+MAIL_PORT=587
+MAIL_SERVER=
+[[- end ]]
+[[- if .EmailFlows ]]
+FRONTEND_URL=http://localhost:5173
+[[- end ]]
+[[- if .AdminUIs.PgAdmin ]]
+
+PGADMIN_DEFAULT_EMAIL=admin@example.com
+PGADMIN_DEFAULT_PASSWORD=changeme-pgadmin
+[[- end ]]

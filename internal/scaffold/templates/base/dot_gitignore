@@ -1,0 +1,32 @@
+# Environment
+.env
+[[- if .SQLite ]]
+data/
+[[- end ]]
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+test.db
+
+[[- if .Frontend.Enabled ]]
+
+# Frontend
+client/node_modules/
+client/dist/
+[[- if .Frontend.PrivateRegistryAuth ]]
+client/.npmrc
+[[- end ]]
+[[- end ]]
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
